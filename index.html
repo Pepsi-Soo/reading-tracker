@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="极简、高对比度、零构建的可复用日常阅读追踪应用，支持每日打卡矩阵、专注计时器、阶段复盘、Obsidian Markdown 与黑白 PDF 导出。" />
+  <title>Reading Tracker</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23111111'/%3E%3Crect x='7' y='7' width='7' height='7' rx='1.5' fill='%23ffffff'/%3E%3Crect x='18' y='7' width='7' height='7' rx='1.5' fill='%23777777'/%3E%3Crect x='7' y='18' width='7' height='7' rx='1.5' fill='%23aaaaaa'/%3E%3Crect x='18' y='18' width='7' height='7' rx='1.5' fill='%23ffffff'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app-shell" class="app-shell">
+    <!-- Top Utility Header -->
+    <header class="topbar" role="banner">
+      <div class="topbar-inner">
+        <div class="brand-group">
+          <h1 id="plan-title" class="plan-title">Reading Log</h1>
+          <button id="template-badge" class="template-badge" type="button" title="当前载入的是参考模板，点击可导入或下载自定义 plan.json">
+            参考模板 · 可自由修改/导入
+          </button>
+        </div>
+
+        <div class="topbar-controls">
+          <!-- Compact Focus Timer -->
+          <div class="timer-widget" aria-label="专注阅读计时器">
+            <label class="sr-only" for="timer-minutes-input">专注时长（分钟）</label>
+            <input
+              id="timer-minutes-input"
+              class="timer-min-input"
+              type="number"
+              min="1"
+              max="240"
+              value="30"
+              title="自定义专注分钟数"
+              aria-label="自定义专注分钟数"
+            />
+            <span class="timer-unit">m</span>
+            <span id="timer-display" class="timer-display" aria-live="off">30:00</span>
+            <button id="timer-toggle-btn" class="btn btn-xs btn-primary" type="button" title="开始或暂停计时">开始</button>
+            <button id="timer-reset-btn" class="btn btn-xs btn-ghost" type="button" title="重置计时器">重置</button>
+            <button id="timer-checkin-btn" class="btn btn-xs btn-accent hidden" type="button" title="一键记录今日阅读打卡">打卡今日</button>
+          </div>
+
+          <div class="topbar-actions">
+            <div class="dropdown-wrap">
+              <button id="export-menu-btn" class="btn btn-sm btn-secondary" type="button" aria-expanded="false" aria-controls="export-menu">
+                导出归档
+              </button>
+              <div id="export-menu" class="dropdown-menu hidden" role="menu">
+                <div class="dropdown-label">完整计划归档</div>
+                <button id="export-full-md-btn" class="dropdown-item" type="button" role="menuitem">下载 Markdown (.md)</button>
+                <button id="export-full-print-btn" class="dropdown-item" type="button" role="menuitem">黑白打印 / 存为 PDF</button>
+                <div class="dropdown-divider"></div>
+                <div class="dropdown-label">数据与模板</div>
+                <button id="export-backup-json-btn" class="dropdown-item" type="button" role="menuitem">备份全部数据 (.json)</button>
+                <button id="export-plan-template-btn" class="dropdown-item" type="button" role="menuitem">下载当前 plan.json 模板</button>
+              </div>
+            </div>
+
+            <button id="settings-btn" class="btn btn-sm btn-ghost" type="button" title="导入计划、数据备份与 Gist 同步">
+              设置 / 同步
+            </button>
+
+            <button id="theme-toggle-btn" class="btn btn-sm btn-icon" type="button" title="切换浅色 / 深色模式" aria-label="切换浅色或深色模式">
+              <span id="theme-icon" aria-hidden="true">◐</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="main-container" role="main">
+      <!-- Top-Level KPI & Interactive Check-In Matrix (First Thing Visible) -->
+      <section class="matrix-section" aria-label="每日打卡矩阵与进度概览">
+        <div class="kpi-bar">
+          <div class="kpi-item">
+            <span class="kpi-label">已完成天数</span>
+            <span id="kpi-days" class="kpi-value">0 / 135</span>
+          </div>
+          <div class="kpi-item">
+            <span class="kpi-label">累计阅读</span>
+            <span id="kpi-hours" class="kpi-value">0.0 h</span>
+            <span id="kpi-hours-target" class="kpi-sub">/ 67.5 h</span>
+          </div>
+          <div class="kpi-item">
+            <span class="kpi-label">当前连续</span>
+            <span id="kpi-streak" class="kpi-value">0 天</span>
+            <span id="kpi-best-streak" class="kpi-sub">最长 0 天</span>
+          </div>
+          <div class="kpi-item kpi-progress-wrap">
+            <div class="kpi-progress-head">
+              <span class="kpi-label">总体进度</span>
+              <span id="kpi-percent" class="kpi-value">0.0%</span>
+            </div>
+            <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="kpi-progress-bar-wrap">
+              <div id="kpi-progress-fill" class="progress-fill" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="matrix-header">
+          <div class="matrix-meta">
+            <span id="matrix-date-range" class="mono-text">2026-12-25 – 2027-05-08</span>
+            <span class="meta-dot">·</span>
+            <span class="meta-hint">点击日期快速打卡（默认 30m），再次点击可修改时长或取消</span>
+          </div>
+          <div class="matrix-legend" aria-label="阅读时长图例">
+            <span class="legend-label">少</span>
+            <span class="legend-cell" data-level="0" title="0 分钟"></span>
+            <span class="legend-cell" data-level="1" title="1–29 分钟"></span>
+            <span class="legend-cell" data-level="2" title="30–44 分钟"></span>
+            <span class="legend-cell" data-level="3" title="45–59 分钟"></span>
+            <span class="legend-cell" data-level="4" title="60+ 分钟"></span>
+            <span class="legend-label">多</span>
+          </div>
+        </div>
+
+        <div id="checkin-matrix" class="checkin-matrix" role="grid" aria-label="按月分组的每日阅读打卡格子">
+          <!-- Rendered by app.js -->
+        </div>
+
+        <!-- Inline Quick Date Editor Bar -->
+        <div id="date-editor-bar" class="date-editor-bar hidden" aria-live="polite">
+          <div class="date-editor-info">
+            <strong id="editor-date-label" class="mono-text">2026-12-25</strong>
+            <span id="editor-unit-label" class="editor-unit-tag">Unit 01</span>
+          </div>
+          <div class="date-editor-controls">
+            <div class="quick-min-group" role="group" aria-label="快捷时长">
+              <button class="btn btn-xs btn-ghost quick-min-btn" data-min="15" type="button">15m</button>
+              <button class="btn btn-xs btn-ghost quick-min-btn" data-min="30" type="button">30m</button>
+              <button class="btn btn-xs btn-ghost quick-min-btn" data-min="45" type="button">45m</button>
+              <button class="btn btn-xs btn-ghost quick-min-btn" data-min="60" type="button">60m</button>
+            </div>
+            <div class="custom-min-wrap">
+              <label class="sr-only" for="editor-minutes-input">阅读分钟数</label>
+              <input id="editor-minutes-input" class="input-xs mono-text" type="number" min="0" max="600" step="5" />
+              <span class="unit-suffix">min</span>
+            </div>
+            <button id="editor-uncheck-btn" class="btn btn-xs btn-danger-ghost" type="button">取消打卡</button>
+            <button id="editor-close-btn" class="btn btn-xs btn-ghost" type="button" aria-label="关闭日期编辑栏">✕</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Workspace: Stage/Unit Sidebar + Active Detail View -->
+      <section class="workspace-grid" aria-label="阶段与单元工作区">
+        <!-- Mobile Navigation Selector -->
+        <div class="mobile-nav-bar">
+          <label class="sr-only" for="mobile-unit-select">选择阶段或单元</label>
+          <select id="mobile-unit-select" class="select-control"></select>
+        </div>
+
+        <!-- Desktop Sidebar -->
+        <aside id="stage-sidebar" class="stage-sidebar" aria-label="阶段与单元导航">
+          <!-- Rendered by app.js -->
+        </aside>
+
+        <!-- Active Content Panel -->
+        <div id="workspace-main" class="workspace-main">
+          <!-- Rendered by app.js (either Unit View or Final Synthesis View) -->
+        </div>
+      </section>
+    </main>
+
+    <!-- Subtle Footer -->
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <span id="save-status-indicator" class="save-status">本地自动保存已开启（localStorage）</span>
+        <span class="footer-sep">·</span>
+        <span id="template-footer-note">默认内容仅为参考模板，支持导入自定义 data/plan.json</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Settings / Import / Gist Sync Modal -->
+  <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h2 id="settings-modal-title" class="modal-title">设置、计划模板与云端同步</h2>
+        <button id="settings-close-btn" class="btn btn-xs btn-icon" type="button" aria-label="关闭设置弹窗">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Section 1: Plan Template -->
+        <div class="settings-section">
+          <h3 class="settings-heading">1. 阅读计划模板（plan.json）</h3>
+          <p class="settings-desc">
+            所有书单、日期、引导问题均与界面解耦。你可以下载当前模板修改，或直接导入自己的 <code>plan.json</code> 开启新一轮阅读计划。
+          </p>
+          <div class="settings-btn-row">
+            <label class="btn btn-sm btn-secondary file-upload-label">
+              导入自定义 plan.json
+              <input id="import-plan-input" type="file" accept="application/json,.json" class="sr-only" />
+            </label>
+            <button id="modal-download-plan-btn" class="btn btn-sm btn-ghost" type="button">下载当前 plan.json</button>
+            <button id="reset-plan-btn" class="btn btn-sm btn-ghost" type="button">恢复默认参考模板</button>
+          </div>
+          <div id="plan-import-status" class="inline-status" aria-live="polite"></div>
+        </div>
+
+        <!-- Section 2: User Progress Backup -->
+        <div class="settings-section">
+          <h3 class="settings-heading">2. 个人记录备份与恢复（JSON）</h3>
+          <p class="settings-desc">
+            你的打卡记录、笔记、感悟与情绪标签默认仅保存在当前浏览器本地。建议定期导出 JSON 备份。
+          </p>
+          <div class="settings-btn-row">
+            <button id="modal-export-json-btn" class="btn btn-sm btn-secondary" type="button">导出完整备份 (.json)</button>
+            <label class="btn btn-sm btn-ghost file-upload-label">
+              导入备份恢复
+              <input id="import-backup-input" type="file" accept="application/json,.json" class="sr-only" />
+            </label>
+            <button id="clear-progress-btn" class="btn btn-sm btn-danger-ghost" type="button">清空本地进度</button>
+          </div>
+          <div id="backup-status" class="inline-status" aria-live="polite"></div>
+        </div>
+
+        <!-- Section 3: Optional GitHub Gist Sync -->
+        <div class="settings-section">
+          <h3 class="settings-heading">3. GitHub Gist 轻量跨设备同步（可选）</h3>
+          <p class="settings-desc">
+            无需后端服务。Token 与 Gist ID 仅保存在本机 <code>localStorage</code>，绝不写入代码库。创建 Fine-grained 或 Classic Token 时仅需勾选 <code>gist</code> 权限；首次推送时 Gist ID 留空将自动创建一个私密 Gist。
+          </p>
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="gist-token-input">GitHub Personal Access Token</label>
+              <input id="gist-token-input" class="input-control mono-text" type="password" placeholder="ghp_... 或 github_pat_..." autocomplete="off" />
+            </div>
+            <div class="form-field">
+              <label for="gist-id-input">Gist ID（首次同步可留空）</label>
+              <input id="gist-id-input" class="input-control mono-text" type="text" placeholder="例如：a1b2c3d4e5f6..." autocomplete="off" />
+            </div>
+          </div>
+          <div class="settings-btn-row">
+            <button id="gist-save-config-btn" class="btn btn-sm btn-ghost" type="button">保存配置</button>
+            <button id="gist-push-btn" class="btn btn-sm btn-primary" type="button">推送到 Gist (Push)</button>
+            <button id="gist-pull-btn" class="btn btn-sm btn-secondary" type="button">从 Gist 拉取 (Pull)</button>
+            <button id="gist-clear-config-btn" class="btn btn-xs btn-danger-ghost" type="button">清除凭证</button>
+          </div>
+          <div id="gist-status" class="inline-status" aria-live="polite"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- Dedicated Monochrome Printable Summary Root -->
+  <div id="print-root" class="print-root" aria-hidden="true"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
